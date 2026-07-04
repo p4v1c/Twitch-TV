@@ -1,0 +1,15 @@
+{
+  "name": "twitchtv",
+  "version": "2.0.0",
+  "description": "twitchtv — a controller-friendly Twitch client for the TV. Imported from a Claude Design concept and wired to live Twitch: Helix API, official embed player, IRC chat (read + post), and Device-Code sign-in.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build/assemble.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "private": true
+}

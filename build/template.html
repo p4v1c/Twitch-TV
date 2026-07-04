@@ -1,0 +1,500 @@
+
+<helmet>
+<!-- Fonts are self-hosted (vendored from Google Fonts) — no third-party requests. -->
+<link href="/vendor/fonts.css" rel="stylesheet">
+<style>
+  /* Reset + base. Only rules that can't be inline live here: resets, keyframes, scrollbar hide. */
+  html,body{margin:0;padding:0;background:#0e0e10;overflow:hidden}
+  *{box-sizing:border-box}
+  /* Hide scrollbars on the TV scroll regions (we drive scroll programmatically with the D-pad). */
+  [data-scroll]::-webkit-scrollbar,[data-chat]::-webkit-scrollbar,[data-vscroll]::-webkit-scrollbar{width:0;height:0}
+  [data-scroll],[data-chat],[data-vscroll]{scrollbar-width:none}
+  @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}           /* text-input caret */
+  @keyframes amb{0%{transform:scale(1.06) translate(0,0)}100%{transform:scale(1.12) translate(-1.5%,-1%)}} /* ambient player drift */
+  @keyframes livedot{0%,100%{opacity:1}50%{opacity:.35}}           /* pulsing LIVE dot */
+</style>
+</helmet>
+
+<!-- ROOT. Fills the screen; nav rail + scroll area + overlays are positioned inside it. -->
+<div style="position:relative;width:100vw;height:100vh;background:#0e0e10;font-family:'Figtree',system-ui,sans-serif;color:#efeff1;overflow:hidden">
+
+  <!-- ============================ LEFT NAV RAIL ============================ -->
+  <!-- Collapsed to icons; expands to show labels whenever a rail item is focused. -->
+  <!-- Hidden on the immersive screens (watch / sign-in / login). -->
+  <sc-if value="{{ showNav }}" hint-placeholder-val="{{ true }}">
+  <div style="{{ railStyle }}">
+    <!-- App mark: official Twitch glitch -->
+    <div style="display:flex;align-items:center;gap:13px;padding:2px 8px 14px;margin-bottom:2px">
+      <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#9147ff,#6441a5);display:flex;align-items:center;justify-content:center;flex:0 0 auto;box-shadow:0 6px 18px rgba(145,71,255,.45)">
+        <svg width="24" height="24" viewBox="0 0 24 24" style="display:block"><path fill="#fff" fill-rule="evenodd" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>
+      </div>
+      <span style="{{ logoLabelStyle }}">twitch<span style="color:#9147ff">tv</span></span>
+    </div>
+
+    <!-- Account block: shows the signed-in profile, or a "Sign in" prompt when logged out. -->
+    <div data-fid="{{ accountItem.fid }}" style="{{ accountItem.style }}">
+      <div style="{{ accountItem.avatarStyle }}">
+        <sc-if value="{{ accountItem.showIcon }}" hint-placeholder-val="{{ true }}"><span style="font-family:'Material Symbols Outlined';font-size:21px">person</span></sc-if>
+        <sc-if value="{{ accountItem.signedIn }}" hint-placeholder-val="{{ false }}">{{ accountItem.initial }}</sc-if>
+      </div>
+      <div style="{{ accountItem.labelWrapStyle }}">
+        <span style="font-size:15px;font-weight:700;color:#fff">{{ accountItem.name }}</span>
+        <span style="font-size:12px;color:#cdcdd3">{{ accountItem.sub }}</span>
+      </div>
+    </div>
+
+    <!-- Primary navigation destinations -->
+    <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="4">
+      <div data-fid="{{ n.fid }}" style="{{ n.style }}">
+        <span style="font-family:'Material Symbols Outlined';font-size:25px;line-height:1;width:30px;text-align:center;flex:0 0 auto">{{ n.icon }}</span>
+        <span style="{{ n.labelStyle }}">{{ n.label }}</span>
+      </div>
+    </sc-for>
+    <div style="flex:1"></div>
+    <!-- Settings pinned to the bottom -->
+    <div data-fid="{{ settingsItem.fid }}" style="{{ settingsItem.style }}">
+      <span style="font-family:'Material Symbols Outlined';font-size:25px;line-height:1;width:30px;text-align:center;flex:0 0 auto">{{ settingsItem.icon }}</span>
+      <span style="{{ settingsItem.labelStyle }}">{{ settingsItem.label }}</span>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- ============================ MAIN SCROLL AREA ============================ -->
+  <!-- Every non-watch screen renders here. Offset by the rail width; scrolls vertically. -->
+  <div data-vscroll style="{{ mainStyle }}">
+
+    <!-- -------------------- HOME / BROWSE -------------------- -->
+    <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+    <div style="padding:64px 60px 0">
+      <!-- Featured hero (whole card is one focus target → opens the stream) -->
+      <div data-fid="{{ hero.fid }}" style="{{ hero.style }}">
+        <div style="{{ hero.bgStyle }}"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,10,.94) 0%,rgba(8,8,10,.62) 40%,transparent 72%)"></div>
+        <div style="position:absolute;left:46px;top:50%;transform:translateY(-50%);max-width:580px">
+          <div style="display:inline-flex;align-items:center;gap:7px;background:#e0245e;color:#fff;font-size:12px;font-weight:800;padding:5px 11px;border-radius:5px;letter-spacing:.7px;margin-bottom:16px">
+            <span style="width:7px;height:7px;border-radius:50%;background:#fff;animation:livedot 1.4s ease-in-out infinite"></span>LIVE
+          </div>
+          <div style="font-size:42px;font-weight:800;color:#fff;line-height:1.08;margin-bottom:14px;text-wrap:balance">{{ hero.title }}</div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+            <div style="{{ hero.avatarStyle }}"></div>
+            <span style="font-size:20px;font-weight:700;color:#fff">{{ hero.name }}</span>
+          </div>
+          <div style="font-size:15px;color:#c9b6ff;font-weight:600;margin-bottom:20px">{{ hero.game }} &nbsp;·&nbsp; {{ hero.viewers }} viewers</div>
+          <div style="display:inline-flex;align-items:center;gap:9px;background:#9147ff;color:#fff;font-size:16px;font-weight:700;padding:13px 24px;border-radius:9px">
+            <span style="font-family:'Material Symbols Outlined';font-size:22px">play_arrow</span>Watch now
+          </div>
+        </div>
+      </div>
+
+      <!-- Horizontal carousels (followed / live / recommended) -->
+      <div style="margin-top:42px">
+        <sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+          <div style="margin-bottom:26px">
+            <div style="font-size:23px;font-weight:800;color:#efeff1;margin-bottom:2px">{{ row.title }}</div>
+            <div data-scroll style="display:flex;gap:20px;overflow-x:auto;overflow-y:hidden;padding:30px 4px 34px">
+              <sc-for list="{{ row.items }}" as="it" hint-placeholder-count="5">
+                <div data-fid="{{ it.fid }}" style="{{ it.style }}">
+                  <div style="{{ it.thumbStyle }}">
+                    <div style="position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:5px;background:#e0245e;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:4px;letter-spacing:.6px"><span style="width:6px;height:6px;border-radius:50%;background:#fff"></span>LIVE</div>
+                    <div style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:700;padding:3px 6px;border-radius:4px">{{ it.lang }}</div>
+                    <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ it.viewers }} viewers</div>
+                  </div>
+                  <div style="display:flex;gap:12px;margin-top:12px">
+                    <div style="{{ it.avatarStyle }}"></div>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-size:15px;font-weight:700;color:#efeff1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.title }}</div>
+                      <div style="font-size:14px;color:#adadb8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.name }}</div>
+                      <div style="font-size:13px;color:#c9b6ff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.game }}</div>
+                    </div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+
+        <!-- Category box-art row -->
+        <div style="margin-bottom:30px">
+          <div style="font-size:23px;font-weight:800;color:#efeff1;margin-bottom:2px">Categories we think you'll like</div>
+          <div data-scroll style="display:flex;gap:18px;overflow-x:auto;overflow-y:hidden;padding:30px 4px 34px">
+            <sc-for list="{{ homeCats }}" as="c" hint-placeholder-count="6">
+              <div data-fid="{{ c.fid }}" style="{{ c.style }}">
+                <div style="{{ c.artStyle }}">
+                  <sc-if value="{{ c.hasViewers }}"><div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ c.viewers }} viewers</div></sc-if>
+                </div>
+                <div style="font-size:15px;font-weight:700;color:#efeff1;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- SEARCH (on-screen keyboard) -------------------- -->
+    <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px">
+      <div style="font-size:34px;font-weight:800;color:#efeff1;margin-bottom:26px">Search</div>
+      <div style="display:flex;gap:52px;align-items:flex-start">
+        <div style="flex:0 0 auto">
+          <!-- Query display with blinking caret -->
+          <div style="width:446px;height:60px;border-radius:13px;background:#1c1c20;border:1px solid #2a2a31;display:flex;align-items:center;padding:0 18px;margin-bottom:24px">
+            <span style="font-family:'Material Symbols Outlined';font-size:24px;color:#6e6e78;margin-right:10px">search</span>
+            <sc-if value="{{ queryEmpty }}" hint-placeholder-val="{{ true }}"><span style="color:#6e6e78;font-size:18px">Search channels, games, people</span></sc-if>
+            <sc-if value="{{ hasQuery }}" hint-placeholder-val="{{ false }}"><span style="color:#efeff1;font-size:20px;font-weight:600">{{ query }}</span></sc-if>
+            <span style="width:2px;height:26px;background:#9147ff;animation:blink 1s steps(1) infinite;margin-left:3px"></span>
+          </div>
+          <!-- Letter/number grid -->
+          <div style="display:grid;grid-template-columns:repeat(6,76px);gap:12px;width:max-content">
+            <sc-for list="{{ keys }}" as="k" hint-placeholder-count="36">
+              <div data-fid="{{ k.fid }}" style="{{ k.style }}">{{ k.label }}</div>
+            </sc-for>
+          </div>
+          <!-- Action keys -->
+          <div style="display:flex;gap:10px;margin-top:10px">
+            <sc-for list="{{ actionKeys }}" as="k" hint-placeholder-count="3">
+              <div data-fid="{{ k.fid }}" style="{{ k.style }}">
+                <span style="font-family:'Material Symbols Outlined';font-size:21px;line-height:1">{{ k.icon }}</span>{{ k.label }}
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="flex:1;min-width:0">
+          <!-- Empty state: trending + popular categories -->
+          <sc-if value="{{ noQuery }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size:19px;font-weight:800;color:#efeff1;margin-bottom:14px">Trending searches</div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:34px">
+              <sc-for list="{{ suggestions }}" as="s" hint-placeholder-count="6">
+                <div data-fid="{{ s.fid }}" style="{{ s.style }}">{{ s.label }}</div>
+              </sc-for>
+            </div>
+            <div style="font-size:19px;font-weight:800;color:#efeff1;margin-bottom:16px">Popular categories</div>
+            <div style="display:flex;gap:18px;flex-wrap:wrap;padding:6px 0">
+              <sc-for list="{{ popularCats }}" as="c" hint-placeholder-count="6">
+                <div data-fid="{{ c.fid }}" style="{{ c.style }}">
+                  <div style="{{ c.artStyle }}">
+                    <sc-if value="{{ c.hasViewers }}"><div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ c.viewers }} viewers</div></sc-if>
+                  </div>
+                  <div style="font-size:15px;font-weight:700;color:#efeff1;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <!-- Live results -->
+          <sc-if value="{{ hasQuery }}" hint-placeholder-val="{{ false }}">
+            <div style="font-size:19px;font-weight:800;color:#efeff1;margin-bottom:16px">Results for "{{ query }}"</div>
+            <sc-if value="{{ resultsEmpty }}" hint-placeholder-val="{{ false }}"><div style="color:#adadb8;font-size:16px">No live channels match. Try another search.</div></sc-if>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,300px);gap:30px 22px;padding:8px 4px">
+              <sc-for list="{{ results }}" as="it" hint-placeholder-count="6">
+                <div data-fid="{{ it.fid }}" style="{{ it.style }}">
+                  <div style="{{ it.thumbStyle }}">
+                    <div style="position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:5px;background:#e0245e;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:4px;letter-spacing:.6px"><span style="width:6px;height:6px;border-radius:50%;background:#fff"></span>LIVE</div>
+                    <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ it.viewers }} viewers</div>
+                  </div>
+                  <div style="display:flex;gap:12px;margin-top:12px">
+                    <div style="{{ it.avatarStyle }}"></div>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-size:15px;font-weight:700;color:#efeff1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.title }}</div>
+                      <div style="font-size:14px;color:#adadb8">{{ it.name }}</div>
+                      <div style="font-size:13px;color:#c9b6ff;font-weight:600">{{ it.game }}</div>
+                    </div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- BROWSE GAMES (category grid) -------------------- -->
+    <sc-if value="{{ isGames }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px">
+      <div style="font-size:34px;font-weight:800;color:#efeff1;margin-bottom:4px">Browse</div>
+      <div style="font-size:16px;color:#adadb8;margin-bottom:28px">Categories — pick a game or experience</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,190px);gap:34px 22px">
+        <sc-for list="{{ catGrid }}" as="c" hint-placeholder-count="10">
+          <div data-fid="{{ c.fid }}" style="{{ c.style }}">
+            <div style="{{ c.artStyle }}">
+              <sc-if value="{{ c.hasViewers }}"><div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ c.viewers }} viewers</div></sc-if>
+            </div>
+            <div style="font-size:15px;font-weight:700;color:#efeff1;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- CATEGORY DIRECTORY -------------------- -->
+    <sc-if value="{{ isCategory }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px">
+      <div style="display:flex;align-items:flex-end;gap:22px;margin-bottom:30px">
+        <div style="{{ catArtStyle }}"></div>
+        <div>
+          <div style="font-size:38px;font-weight:800;color:#efeff1;line-height:1">{{ catName }}</div>
+          <div style="font-size:15px;color:#adadb8;margin-top:10px">{{ catViewers }} viewers watching · Live now</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,300px);gap:34px 22px;padding:0 4px">
+        <sc-for list="{{ catChannels }}" as="it" hint-placeholder-count="8">
+          <div data-fid="{{ it.fid }}" style="{{ it.style }}">
+            <div style="{{ it.thumbStyle }}">
+              <div style="position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:5px;background:#e0245e;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:4px;letter-spacing:.6px"><span style="width:6px;height:6px;border-radius:50%;background:#fff"></span>LIVE</div>
+              <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ it.viewers }} viewers</div>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:12px">
+              <div style="{{ it.avatarStyle }}"></div>
+              <div style="min-width:0;flex:1">
+                <div style="font-size:15px;font-weight:700;color:#efeff1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.title }}</div>
+                <div style="font-size:14px;color:#adadb8">{{ it.name }}</div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- FOLLOWING (gated behind sign-in) -------------------- -->
+    <sc-if value="{{ isFollowing }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px">
+      <div style="font-size:34px;font-weight:800;color:#efeff1;margin-bottom:4px">Following</div>
+      <div style="font-size:16px;color:#adadb8;margin-bottom:28px">Channels you follow that are live right now</div>
+      <!-- Signed-in: show the grid -->
+      <sc-if value="{{ folSignedIn }}" hint-placeholder-val="{{ true }}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,300px);gap:34px 22px;padding:0 4px">
+        <sc-for list="{{ folChannels }}" as="it" hint-placeholder-count="8">
+          <div data-fid="{{ it.fid }}" style="{{ it.style }}">
+            <div style="{{ it.thumbStyle }}">
+              <div style="position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:5px;background:#e0245e;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:4px;letter-spacing:.6px"><span style="width:6px;height:6px;border-radius:50%;background:#fff"></span>LIVE</div>
+              <div style="position:absolute;bottom:8px;left:8px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:4px">{{ it.viewers }} viewers</div>
+            </div>
+            <div style="display:flex;gap:12px;margin-top:12px">
+              <div style="{{ it.avatarStyle }}"></div>
+              <div style="min-width:0;flex:1">
+                <div style="font-size:15px;font-weight:700;color:#efeff1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.title }}</div>
+                <div style="font-size:14px;color:#adadb8">{{ it.name }}</div>
+                <div style="font-size:13px;color:#c9b6ff;font-weight:600">{{ it.game }}</div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      </sc-if>
+      <!-- Signed-out: prompt to sign in -->
+      <sc-if value="{{ folSignedOut }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 20px;text-align:center">
+        <span style="font-family:'Material Symbols Outlined';font-size:56px;color:#3a3a42">favorite</span>
+        <div style="font-size:21px;font-weight:800;margin-top:18px">Sign in to follow channels</div>
+        <div style="font-size:15px;color:#adadb8;margin-top:8px;max-width:430px">Your followed channels and live notifications appear here once you sign in.</div>
+        <div style="margin-top:22px">
+          <div data-fid="{{ folSignin.fid }}" style="{{ folSignin.style }}"><span style="font-family:'Material Symbols Outlined';font-size:20px">login</span>{{ folSignin.label }}</div>
+        </div>
+      </div>
+      </sc-if>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- SETTINGS -------------------- -->
+    <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px;max-width:780px">
+      <div style="font-size:34px;font-weight:800;color:#efeff1;margin-bottom:28px">Settings</div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <sc-for list="{{ settingsRows }}" as="r" hint-placeholder-count="5">
+          <div data-fid="{{ r.fid }}" style="{{ r.style }}">
+            <span style="font-size:17px;font-weight:600">{{ r.label }}</span>
+            <div style="{{ r.trackStyle }}"><div style="{{ r.knobStyle }}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- SIGN IN (device-code activation) -------------------- -->
+    <!-- The "no typing" TV flow: open a URL on your phone, type the code there. -->
+    <sc-if value="{{ isSignin }}" hint-placeholder-val="{{ false }}">
+    <div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px 40px 90px;text-align:center">
+      <div style="display:flex;align-items:center;gap:13px;margin-bottom:6px">
+        <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#9147ff,#6441a5);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(145,71,255,.45)">
+          <svg width="26" height="26" viewBox="0 0 24 24" style="display:block"><path fill="#fff" fill-rule="evenodd" d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/></svg>
+        </div>
+        <span style="font-size:30px;font-weight:800">twitch<span style="color:#9147ff">tv</span></span>
+      </div>
+      <div style="font-size:30px;font-weight:800;margin-top:16px">Sign in to your account</div>
+      <div style="font-size:16px;color:#adadb8;margin-top:8px;max-width:520px">Activate this TV from your phone or computer — no typing required.</div>
+
+      <div style="display:flex;gap:28px;align-items:center;background:#18181b;border:1px solid #2a2a31;border-radius:18px;padding:28px 34px;margin-top:28px">
+        <!-- QR placeholder — drop a real activation QR image here -->
+        <div style="{{ qrStyle }}"><sc-if value="{{ qrPlaceholder }}"><span style="color:#7a7a83;font-family:ui-monospace,monospace;font-size:11px">scan to sign in</span></sc-if></div>
+        <div style="text-align:left">
+          <div style="font-size:14px;color:#adadb8">1 — Go to <span style="color:#efeff1;font-weight:700">{{ activateLabel }}</span></div>
+          <div style="font-size:14px;color:#adadb8;margin-top:8px">2 — Enter this code</div>
+          <div style="display:flex;gap:9px;margin-top:16px">
+            <sc-for list="{{ codeChars }}" as="c" hint-placeholder-count="9">
+              <div style="{{ c.style }}">{{ c.ch }}</div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:14px;margin-top:30px;align-items:center">
+        <div data-fid="{{ signinBtns.code.fid }}" style="{{ signinBtns.code.style }}"><span style="font-family:'Material Symbols Outlined';font-size:20px">check_circle</span>{{ signinBtns.code.label }}</div>
+        <div data-fid="{{ signinBtns.guest.fid }}" style="{{ signinBtns.guest.style }}">{{ signinBtns.guest.label }}</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- -------------------- ACCOUNT / PROFILE SWITCHER -------------------- -->
+    <sc-if value="{{ isAccount }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:56px 60px 40px">
+      <div style="font-size:34px;font-weight:800;margin-bottom:4px">Accounts</div>
+      <div style="font-size:16px;color:#adadb8;margin-bottom:30px">Switch profiles, add an account, or sign out.</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:36px">
+        <sc-for list="{{ profileTiles }}" as="p" hint-placeholder-count="3">
+          <div data-fid="{{ p.fid }}" style="{{ p.style }}">
+            <div style="{{ p.avatarStyle }}">{{ p.initial }}</div>
+            <div style="font-size:16px;font-weight:700;color:#efeff1;margin-top:14px">{{ p.name }}</div>
+            <div style="{{ p.badgeStyle }}">{{ p.badge }}</div>
+          </div>
+        </sc-for>
+        <div data-fid="{{ addTile.fid }}" style="{{ addTile.style }}">
+          <div style="{{ addTile.iconWrap }}"><span style="font-family:'Material Symbols Outlined';font-size:34px">add</span></div>
+          <div style="font-size:16px;font-weight:700;color:#adadb8;margin-top:14px">Add account</div>
+        </div>
+      </div>
+      <div data-fid="{{ signOutBtn.fid }}" style="{{ signOutBtn.style }}"><span style="font-family:'Material Symbols Outlined';font-size:20px">logout</span>{{ signOutBtn.label }}</div>
+    </div>
+    </sc-if>
+
+  </div>
+
+  <!-- ============================ WATCH (full-screen overlay) ============================ -->
+  <sc-if value="{{ isWatch }}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;background:#0a0a0b;z-index:20;display:flex">
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div id="dc-stage" style="position:relative;flex:1;overflow:hidden;background:#000">
+        <!-- Live: the Twitch player iframe mounts here (React-stable). Demo: empty → ambient gradient shows. -->
+        <div style="{{ w.videoStyle }}"></div>
+        <div id="dc-player-slot" style="{{ w.slotStyle }}"></div>
+        <div style="position:absolute;inset:0;background:radial-gradient(120% 85% at 50% 42%, transparent 38%, rgba(0,0,0,.6));pointer-events:none"></div>
+
+        <!-- Top overlay: back + title + LIVE -->
+        <div style="position:absolute;top:0;left:0;right:0;padding:18px 22px;display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,rgba(0,0,0,.65),transparent)">
+          <div data-fid="{{ w.controls.back.fid }}" style="{{ w.controls.back.style }}"><span style="font-family:'Material Symbols Outlined';font-size:24px;line-height:1">{{ w.controls.back.icon }}</span></div>
+          <div style="min-width:0">
+            <div style="font-size:17px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw">{{ w.title }}</div>
+            <div style="font-size:13px;color:#c9b6ff;font-weight:600">{{ w.name }} · {{ w.game }}</div>
+          </div>
+          <div style="margin-left:auto;display:flex;align-items:center;gap:7px;background:rgba(224,36,94,.92);color:#fff;font-size:12px;font-weight:800;padding:6px 11px;border-radius:6px;letter-spacing:.6px">
+            <span style="width:7px;height:7px;border-radius:50%;background:#fff;animation:livedot 1.4s ease-in-out infinite"></span>LIVE · {{ w.viewers }}
+          </div>
+        </div>
+
+        <!-- Bottom overlay: scrub + transport controls -->
+        <div style="position:absolute;left:0;right:0;bottom:0;padding:18px 22px 22px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(0deg,rgba(0,0,0,.86),transparent)">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="font-size:12px;color:#fff;font-weight:700;min-width:54px">03:41:22</span>
+            <div style="height:6px;flex:1;border-radius:3px;background:rgba(255,255,255,.22);position:relative;overflow:hidden">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:82%;background:#9147ff;border-radius:3px"></div>
+              <div style="position:absolute;left:82%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(145,71,255,.4)"></div>
+            </div>
+            <span style="font-size:12px;color:#e0245e;font-weight:800;min-width:40px">LIVE</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <div data-fid="{{ w.controls.play.fid }}" style="{{ w.controls.play.style }}"><span style="font-family:'Material Symbols Outlined';font-size:26px;line-height:1">{{ w.controls.play.icon }}</span></div>
+            <div data-fid="{{ w.controls.mute.fid }}" style="{{ w.controls.mute.style }}"><span style="font-family:'Material Symbols Outlined';font-size:24px;line-height:1">{{ w.controls.mute.icon }}</span></div>
+            <div style="flex:1"></div>
+            <div data-fid="{{ w.controls.cc.fid }}" style="{{ w.controls.cc.style }}"><span style="font-family:'Material Symbols Outlined';font-size:24px;line-height:1">{{ w.controls.cc.icon }}</span></div>
+            <div data-fid="{{ w.controls.theatre.fid }}" style="{{ w.controls.theatre.style }}"><span style="font-family:'Material Symbols Outlined';font-size:23px;line-height:1">{{ w.controls.theatre.icon }}</span></div>
+            <div data-fid="{{ w.controls.chat.fid }}" style="{{ w.controls.chat.style }}"><span style="font-family:'Material Symbols Outlined';font-size:23px;line-height:1">{{ w.controls.chat.icon }}</span></div>
+            <div data-fid="{{ w.controls.fs.fid }}" style="{{ w.controls.fs.style }}"><span style="font-family:'Material Symbols Outlined';font-size:24px;line-height:1">{{ w.controls.fs.icon }}</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Channel info strip (hidden when the video is maximized) -->
+      <sc-if value="{{ barVisible }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:16px;padding:18px 24px;background:#0e0e10;border-top:1px solid #1f1f23">
+        <div style="{{ w.avatarStyle }}"></div>
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="font-size:20px;font-weight:800;color:#efeff1">{{ w.name }}</span>
+            <span style="font-family:'Material Symbols Outlined';font-size:19px;color:#9147ff">verified</span>
+          </div>
+          <div style="font-size:15px;color:#dedee3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw">{{ w.title }}</div>
+          <div style="font-size:14px;color:#c9b6ff;font-weight:600">{{ w.game }}</div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:12px;align-items:center">
+          <div data-fid="{{ w.follow.fid }}" style="{{ w.follow.style }}"><span style="font-family:'Material Symbols Outlined';font-size:18px;line-height:1">{{ w.follow.icon }}</span>{{ w.follow.label }}</div>
+          <div data-fid="{{ w.sub.fid }}" style="{{ w.sub.style }}"><span style="font-family:'Material Symbols Outlined';font-size:18px;line-height:1">{{ w.sub.icon }}</span>{{ w.sub.label }}</div>
+        </div>
+      </div>
+      </sc-if>
+    </div>
+
+    <!-- Live chat (toggle with the chat control) -->
+    <sc-if value="{{ chatVisible }}" hint-placeholder-val="{{ true }}">
+    <div style="width:360px;flex:0 0 auto;background:#18181b;border-left:1px solid #2a2a31;display:flex;flex-direction:column">
+      <div style="padding:15px 16px;border-bottom:1px solid #2a2a31;font-weight:700;font-size:15px;color:#efeff1;display:flex;align-items:center;gap:9px">
+        <span style="font-family:'Material Symbols Outlined';font-size:20px">forum</span>Stream Chat
+      </div>
+      <div data-chat style="flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px">
+        <sc-for list="{{ chat }}" as="m" hint-placeholder-count="10">
+          <div style="font-size:14px;line-height:1.4"><span style="{{ m.color }}">{{ m.u }}</span><span style="color:#6e6e78">: </span><span style="color:#dedee3">{{ m.t }}</span></div>
+        </sc-for>
+      </div>
+      <div style="padding:12px 14px;border-top:1px solid #2a2a31">
+        <!-- Signed in (or demo): focusable composer. Guest: passive read-only note. -->
+        <sc-if value="{{ canCompose }}" hint-placeholder-val="{{ true }}">
+        <div data-fid="{{ composeBar.fid }}" style="{{ composeBar.style }}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">{{ composeBar.label }}</span><span style="margin-left:auto;font-family:'Material Symbols Outlined';font-size:20px">mood</span></div>
+        </sc-if>
+        <sc-if value="{{ noCompose }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;align-items:center;gap:8px;background:#0e0e10;border:1px solid #2a2a31;border-radius:9px;padding:11px 13px;color:#6e6e78;font-size:13px"><span style="font-family:'Material Symbols Outlined';font-size:17px">lock</span>Read-only · sign in from Account to chat</div>
+        </sc-if>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- Chat composer: on-screen keyboard to write a comment (controller-friendly) -->
+    <sc-if value="{{ composing }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;right:0;bottom:0;z-index:26;background:rgba(8,8,10,.97);border-top:1px solid #2a2a31;padding:22px 30px 26px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;align-items:center;gap:10px;min-height:26px">
+        <span style="font-family:'Material Symbols Outlined';font-size:22px;color:#9147ff">chat</span>
+        <span style="font-size:17px;color:#efeff1;font-weight:600;white-space:pre-wrap">{{ chatDraft }}</span>
+        <span style="width:2px;height:24px;background:#9147ff;animation:blink 1s steps(1) infinite"></span>
+      </div>
+      <div style="display:flex;gap:22px;align-items:flex-start">
+        <div style="display:grid;grid-template-columns:repeat(6,76px);gap:12px;width:max-content">
+          <sc-for list="{{ keys }}" as="k" hint-placeholder-count="36">
+            <div data-fid="{{ k.fid }}" style="{{ k.style }}">{{ k.label }}</div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ actionKeys }}" as="k" hint-placeholder-count="3">
+            <div data-fid="{{ k.fid }}" style="{{ k.style }}"><span style="font-family:'Material Symbols Outlined';font-size:21px;line-height:1">{{ k.icon }}</span>{{ k.label }}</div>
+          </sc-for>
+          <div data-fid="{{ composeSend.fid }}" style="{{ composeSend.style }}"><span style="font-family:'Material Symbols Outlined';font-size:20px">{{ composeSend.icon }}</span>{{ composeSend.label }}</div>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <!-- Clock (hidden on immersive screens) -->
+  <sc-if value="{{ showClock }}" hint-placeholder-val="{{ true }}">
+  <div style="position:absolute;top:20px;right:30px;font-size:14px;font-weight:600;color:#adadb8;z-index:35;background:rgba(14,14,16,.6);padding:7px 13px;border-radius:8px;backdrop-filter:blur(4px)">{{ clock }}</div>
+  </sc-if>
+
+  <!-- Controller button hint bar (contextual A/B labels) -->
+  <div style="{{ footerStyle }}">
+    <sc-for list="{{ footerHints }}" as="h" hint-placeholder-count="3">
+      <div style="display:flex;align-items:center;gap:9px">
+        <span style="{{ h.badgeStyle }}">{{ h.badge }}</span>
+        <span style="font-size:13px;color:#adadb8;font-weight:600">{{ h.label }}</span>
+      </div>
+    </sc-for>
+  </div>
+
+</div>

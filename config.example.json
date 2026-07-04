@@ -1,0 +1,9 @@
+{
+  "_comment": "Copy this file to config.json and fill in your Twitch app credentials to enable LIVE mode. Without it, EmberTV runs in demo mode. Environment variables (TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, PORT, HOST, HTTPS_KEY, HTTPS_CERT) override these values.",
+  "clientId": "",
+  "clientSecret": "",
+  "port": 8097,
+  "host": "0.0.0.0",
+  "httpsKey": "",
+  "httpsCert": ""
+}
