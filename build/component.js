@@ -49,7 +49,7 @@ class Component extends DCLogic {
       settings:[true,true,false,true,false,false], clock:this.fmtClock(),
       auth:{signedIn, user: signedIn?this.profiles[0]:null}, currentUserId: signedIn?'u0':null,
       deviceCode:this.genCode(), verificationUri:'',
-      composing:false, chatDraft:'', maximized:false,
+      composing:false, chatDraft:'', maximized:false, hudVisible:true,
       live:false, home:null, games:null, cat:null, searchRes:null, followingList:null
     };
     if(qp.screen==='watch'){this.state.screen='watch';this.state.watch=this.channels[0];this.state.focusId='ctl:play';this.state.chat=this.makeChat(10);if(qp.compose){this.state.composing=true;this.state.focusId='key:A';}}
@@ -66,6 +66,8 @@ class Component extends DCLogic {
     this._onDocOver=(e)=>{const el=e.target&&e.target.closest&&e.target.closest('[data-fid]');if(el&&el.dataset.fid)this.focus(el.dataset.fid);};
     document.addEventListener('click',this._onDocClick);
     document.addEventListener('mouseover',this._onDocOver);
+    this._onDocMove=()=>{if(this.state.screen==='watch'&&this.state.maximized)this.pokeHud();};
+    document.addEventListener('mousemove',this._onDocMove);
     this.clockI=setInterval(()=>this.setState({clock:this.fmtClock()}),20000);
     this.gpLoop=this.gpLoop.bind(this);
     this._raf=requestAnimationFrame(this.gpLoop);
@@ -78,6 +80,8 @@ class Component extends DCLogic {
     window.removeEventListener('keydown',this.onKey);
     document.removeEventListener('click',this._onDocClick);
     document.removeEventListener('mouseover',this._onDocOver);
+    if(this._onDocMove)document.removeEventListener('mousemove',this._onDocMove);
+    if(this._hudTimer)clearTimeout(this._hudTimer);
     clearInterval(this.clockI); this.stopChat();
     if(this._raf) cancelAnimationFrame(this._raf);
     if(this.irc) this.irc.disconnect();
@@ -218,6 +222,7 @@ class Component extends DCLogic {
     else if(k==='Escape'||k==='Backspace'){this.back();e.preventDefault();}
   }
   move(dir){
+    if(this.state.maximized){if(!this.state.hudVisible){this.pokeHud();return;}this.pokeHud();}
     let els=[...document.querySelectorAll('[data-fid]')].filter(el=>el.offsetParent!==null&&el.getClientRects().length);
     // While composing, trap focus inside the keyboard overlay (keys + Send).
     if(this.state.composing) els=els.filter(el=>{const f=el.dataset.fid;return f.indexOf('key:')===0||f==='ctl:send';});
@@ -245,7 +250,9 @@ class Component extends DCLogic {
   setFocus(fid){this.setState({focusId:fid});}
   focus(fid){if(this.state.focusId!==fid)this.setFocus(fid);}
   click(fid){this.setFocus(fid);this.activateFid(fid);}
-  activate(){this.activateFid(this.state.focusId);}
+  activate(){
+    if(this.state.maximized){if(!this.state.hudVisible){this.pokeHud();return;}this.pokeHud();}
+    this.activateFid(this.state.focusId);}
 
   activateFid(f){
     const parts=f.split(':');const kind=parts[0];
@@ -327,9 +334,16 @@ class Component extends DCLogic {
   // request native fullscreen (escapes browser chrome on desktop) when a real gesture exists;
   // a gamepad press can't grant one, so that request is just ignored — the CSS maximize still
   // fills the screen. The transport controls stay on-screen so you can toggle back.
+  // Auto-hide the video HUD (top/bottom overlays) while maximized: any input shows it
+  // again, then it fades out after 3s of inactivity. Outside maximized mode it's always on.
+  pokeHud(){
+    if(this._hudTimer){clearTimeout(this._hudTimer);this._hudTimer=null;}
+    if(!this.state.hudVisible)this.setState({hudVisible:true});
+    if(this.state.maximized)this._hudTimer=setTimeout(()=>{if(this.state.maximized)this.setState({hudVisible:false});},3000);
+  }
   toggleMax(){
     const on=!this.state.maximized;
-    this.setState({maximized:on});
+    this.setState({maximized:on},()=>this.pokeHud());
     try{
       const d=document;
       if(on){
@@ -633,7 +647,12 @@ class Component extends DCLogic {
     // ---- watch ----
     const wch=s.watch||hch;
     const isFol=live?!!s.following[wch.login]:!!s.following[wch.id];
+    const hudOn=!s.maximized||s.hudVisible;
+    const hudFade={opacity:hudOn?1:0,pointerEvents:hudOn?'auto':'none',transition:'opacity .3s ease',cursor:(s.maximized&&!hudOn)?'none':'auto'};
     const w={name:wch.name,title:wch.title,game:wch.game,viewers:this.fmt(wch.v),
+      topHudStyle:Object.assign({position:'absolute',top:0,left:0,right:0,padding:'18px 22px',display:'flex',alignItems:'center',gap:'16px',background:'linear-gradient(180deg,rgba(0,0,0,.65),transparent)'},hudFade),
+      botHudStyle:Object.assign({position:'absolute',left:0,right:0,bottom:0,padding:'18px 22px 22px',display:'flex',flexDirection:'column',gap:'14px',background:'linear-gradient(0deg,rgba(0,0,0,.86),transparent)'},hudFade),
+      vignetteStyle:{position:'absolute',inset:0,background:'radial-gradient(120% 85% at 50% 42%, transparent 38%, rgba(0,0,0,.6))',pointerEvents:'none',opacity:hudOn?1:0,transition:'opacity .3s ease'},
       slotStyle:{position:'absolute',inset:0,background:live?'#000':'transparent'},
       videoStyle:Object.assign({position:'absolute',inset:0,background:this.thumbBg(wch)},motion?{animation:'amb 22s ease-in-out infinite alternate'}:{transform:'scale(1.06)'}),
       avatarStyle:{width:'52px',height:'52px',borderRadius:'50%',flex:'0 0 auto',background:this.avatarBg(wch),backgroundColor:'#18181b',border:'2px solid #2a2a31'},
