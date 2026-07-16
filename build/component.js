@@ -57,7 +57,6 @@ class Component extends DCLogic {
 
   // ---------------- lifecycle ----------------
   componentDidMount(){
-    this._gp={}; this._gpT={};
     this._pfocus=this.state.focusId; this._pscreen=this.state.screen; this._psignedIn=this.props.signedIn;
     this.onKey=this.onKey.bind(this);
     window.addEventListener('keydown',this.onKey);
@@ -69,8 +68,6 @@ class Component extends DCLogic {
     this._onDocMove=()=>{if(this.state.screen==='watch'&&this.state.maximized)this.pokeHud();};
     document.addEventListener('mousemove',this._onDocMove);
     this.clockI=setInterval(()=>this.setState({clock:this.fmtClock()}),20000);
-    this.gpLoop=this.gpLoop.bind(this);
-    this._raf=requestAnimationFrame(this.gpLoop);
     this.scrollFocus();
     if(window.EmberIRC) this.irc=new EmberIRC({onMessage:(m)=>this.onChat(m),onStatus:()=>{}});
     this._flushI=setInterval(()=>this.flushChat(),250);   // batch chat → ~4 re-renders/sec max
@@ -83,7 +80,6 @@ class Component extends DCLogic {
     if(this._onDocMove)document.removeEventListener('mousemove',this._onDocMove);
     if(this._hudTimer)clearTimeout(this._hudTimer);
     clearInterval(this.clockI); this.stopChat();
-    if(this._raf) cancelAnimationFrame(this._raf);
     if(this.irc) this.irc.disconnect();
     if(this._searchT) clearTimeout(this._searchT);
     if(this._sdkPoll){clearInterval(this._sdkPoll);this._sdkPoll=null;}
@@ -456,21 +452,6 @@ class Component extends DCLogic {
         p=p.parentElement;
       }
     });
-  }
-  gpLoop(){
-    let gp=null;
-    try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const pd of pads){if(pd){gp=pd;break;}}}catch(e){}
-    if(gp){
-      const now=performance.now();
-      const btn=i=>gp.buttons[i]&&gp.buttons[i].pressed;
-      const ax=i=>gp.axes[i]||0;
-      const dirs={left:btn(14)||ax(0)<-0.55,right:btn(15)||ax(0)>0.55,up:btn(12)||ax(1)<-0.55,down:btn(13)||ax(1)>0.55};
-      ['left','right','up','down'].forEach(d=>{if(dirs[d]){if(!this._gp[d]||now-(this._gpT[d]||0)>200){this._gpT[d]=now;this.move(d);}this._gp[d]=true;}else this._gp[d]=false;});
-      const a=btn(0),b=btn(1);
-      if(a&&!this._gp.a)this.activate();this._gp.a=a;
-      if(b&&!this._gp.b)this.back();this._gp.b=b;
-    }
-    this._raf=requestAnimationFrame(this.gpLoop);
   }
 
   // =========================== view-model builders ===========================
