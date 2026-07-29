@@ -1,9 +1,10 @@
 {
   "_comment": "Copy this file to config.json and fill in your Twitch app credentials to enable LIVE mode. Without it, EmberTV runs in demo mode. Environment variables (TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, PORT, HOST, HTTPS_KEY, HTTPS_CERT) override these values.",
+  "_host_comment": "Loopback by default, and it should stay there: no route here is authenticated, and once you have signed in they all act as your Twitch account. To watch on a TV, put an authenticating reverse proxy in front of EmberTV instead of opening this bind.",
   "clientId": "",
   "clientSecret": "",
   "port": 8097,
-  "host": "0.0.0.0",
+  "host": "127.0.0.1",
   "httpsKey": "",
   "httpsCert": ""
 }

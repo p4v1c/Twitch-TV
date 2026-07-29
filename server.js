@@ -12,7 +12,13 @@
  *   TWITCH_CLIENT_ID      Twitch application Client ID
  *   TWITCH_CLIENT_SECRET  Twitch application Client Secret
  *   PORT                  default 8097
- *   HOST                  bind address, default 0.0.0.0 (reachable from the LAN/TV)
+ *   HOST                  bind address, default 127.0.0.1 (loopback only)
+ *                          Nothing here is authenticated: every route runs with the
+ *                          owner's stored Twitch token, so binding to the LAN hands
+ *                          the account to anyone on the Wi-Fi. To reach EmberTV from
+ *                          a TV, put an authenticating reverse proxy in front of it
+ *                          (GameCore does this — see install/Caddyfile there) rather
+ *                          than widening this bind.
  *   HTTPS_KEY, HTTPS_CERT  paths to a TLS key/cert (enables HTTPS — required to
  *                          embed the player on a non-localhost host such as a TV)
  *
@@ -47,13 +53,28 @@ function loadConfig() {
     clientId: process.env.TWITCH_CLIENT_ID || file.clientId || file.client_id || '',
     clientSecret: process.env.TWITCH_CLIENT_SECRET || file.clientSecret || file.client_secret || '',
     port: parseInt(process.env.PORT || file.port || '8097', 10),
-    host: process.env.HOST || file.host || '0.0.0.0',
+    host: process.env.HOST || file.host || '127.0.0.1',
+    basePath: normBase(process.env.BASE_PATH || file.basePath || ''),
     httpsKey: process.env.HTTPS_KEY || file.httpsKey || '',
     httpsCert: process.env.HTTPS_CERT || file.httpsCert || ''
   };
 }
+
+// "/twitch/", "twitch" → "/twitch";  "", "/" → "".
+function normBase(p) {
+  p = String(p || '').trim().replace(/\/+$/, '');
+  if (!p || p === '/') return '';
+  return p.startsWith('/') ? p : '/' + p;
+}
+
 const CONFIG = loadConfig();
 const HAS_CREDS = !!(CONFIG.clientId && CONFIG.clientSecret);
+
+// Prefix this instance answers on when it sits behind a reverse proxy. Same idea
+// as ASGI's root_path: the proxy passes the whole path through and we strip it
+// here. Stripping proxy-side instead would break the client, which is built
+// entirely from absolute URLs (/api/…, /vendor/…).
+const BASE = CONFIG.basePath;
 
 // ---- Twitch app access token (client-credentials, cached) -----------------
 let tokenCache = { value: null, expiresAt: 0 };
@@ -430,6 +451,22 @@ const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.map': 'application/json'
 };
+// The client hardcodes absolute URLs — <script src="/vendor/…">, url(/vendor/fonts/…),
+// fetch('/api/…'). Under a mount prefix each of those has to be rewritten on the way
+// out. A <base> tag would not do it: it is ignored by root-relative URLs and by fetch.
+// window.EMBER_BASE covers the ones built in JS (see api() in public/index.html).
+function withBase(buf, ext) {
+  if (!BASE) return buf;
+  let s = buf.toString('utf8');
+  if (ext === '.html') {
+    s = s.replace('<head>', '<head>\n<script>window.EMBER_BASE=' + JSON.stringify(BASE) + ';</script>')
+         .replace(/(\s(?:src|href))="\/(?!\/)/g, '$1="' + BASE + '/');
+  } else if (ext === '.css') {
+    s = s.replace(/url\(\/(?!\/)/g, 'url(' + BASE + '/');
+  }
+  return Buffer.from(s, 'utf8');
+}
+
 function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
@@ -441,14 +478,15 @@ function serveStatic(req, res, pathname) {
       if (!path.extname(filePath)) {
         return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, b2) => {
           if (e2) { res.writeHead(404); res.end('not found'); }
-          else { res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(b2); }
+          else { res.writeHead(200, { 'Content-Type': MIME['.html'] }); res.end(withBase(b2, '.html')); }
         });
       }
       res.writeHead(404); res.end('not found'); return;
     }
-    const type = MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
+    const ext = path.extname(filePath).toLowerCase();
+    const type = MIME[ext] || 'application/octet-stream';
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
-    res.end(buf);
+    res.end(withBase(buf, ext));
   });
 }
 
@@ -459,21 +497,60 @@ function sendJson(res, code, obj) {
   res.end(body);
 }
 
+// Routes that change something: sign-in state, or a message posted to Twitch as
+// the owner. They are POST-only and must carry an Origin we recognise.
+//
+// Requiring the header is safe precisely here: a browser attaches Origin to every
+// POST, same-origin ones included, so the app loses nothing — while `curl`, a
+// native app, and above all `<img src=".../auth/signout">` on some unrelated web
+// page all stop working. The old guard skipped the check whenever Origin was
+// missing, which is to say for everything that was not a browser.
+const MUTATING = new Set(['auth/device/start', 'auth/signout', 'chat/send']);
+
+// Compares the Origin's host to Host, so a tunnel or a reverse proxy stays
+// same-origin without hardcoding a name here.
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function handle(req, res) {
   const parsed = url.parse(req.url, true);
-  const pathname = parsed.pathname;
+  let pathname = parsed.pathname;
+
+  // Strip the mount prefix, if we are mounted. Requests that arrive without it
+  // (a direct loopback call, a health check) are still served.
+  if (BASE && (pathname === BASE || pathname.startsWith(BASE + '/'))) {
+    pathname = pathname.slice(BASE.length) || '/';
+  }
 
   if (pathname.startsWith('/api/')) {
     const name = pathname.slice('/api/'.length).replace(/\/+$/, '');
+
+    // Before the credentials check: whether a route may be called at all does not
+    // depend on how this box is configured, and a cross-site caller has no
+    // business learning whether credentials are installed.
+    if (MUTATING.has(name)) {
+      if (req.method !== 'POST') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', 'Allow': 'POST' });
+        return res.end(JSON.stringify({ error: 'method-not-allowed' }));
+      }
+      if (!sameOrigin(req)) return sendJson(res, 403, { error: 'forbidden-origin' });
+    } else if (/^(auth|chat)\b/.test(name) && req.headers.origin) {
+      // Read-only auth routes (auth/status, auth/device/poll). A same-origin GET
+      // carries no Origin at all, so it cannot be demanded here; when a browser
+      // does send one it has to match. Cross-origin *reading* is already stopped
+      // by the responses carrying no CORS headers.
+      if (!sameOrigin(req)) return sendJson(res, 403, { error: 'forbidden-origin' });
+    }
+
     if (name !== 'config' && !HAS_CREDS) {
       return sendJson(res, 503, { error: 'no-credentials', message: 'Server has no Twitch credentials; running in demo mode.' });
-    }
-    // CSRF / cross-site guard for sensitive endpoints: a cross-origin page may not
-    // drive sign-in or post chat. Same-origin requests (incl. via a tunnel) send a
-    // matching Origin or none; tunnel-safe because it compares Origin host to Host.
-    if (/^(auth|chat)\b/.test(name) && req.headers.origin) {
-      let oh = null; try { oh = new URL(req.headers.origin).host; } catch (e) {}
-      if (oh !== req.headers.host) return sendJson(res, 403, { error: 'forbidden-origin' });
     }
     const fn = api[name];
     if (!fn) return sendJson(res, 404, { error: 'unknown-endpoint' });
@@ -506,14 +583,17 @@ function start() {
     const scheme = useHttps ? 'https' : 'http';
     console.log('\n  twitchtv  ' + (HAS_CREDS ? '(live Twitch)' : '(DEMO mode — no credentials)'));
     console.log('  ' + scheme + '://localhost:' + CONFIG.port + '   (this machine)');
-    if (CONFIG.host === '0.0.0.0') {
+    if (CONFIG.host !== '127.0.0.1' && CONFIG.host !== 'localhost' && CONFIG.host !== '::1') {
       const nets = require('os').networkInterfaces();
       for (const ifname in nets) for (const net of nets[ifname]) {
         if (net.family === 'IPv4' && !net.internal) console.log('  ' + scheme + '://' + net.address + ':' + CONFIG.port + '   (from your TV / LAN)');
       }
+      console.log('\n  ⚠  Bound to ' + CONFIG.host + ', not loopback. EmberTV has no login of its own:');
+      console.log('     anyone who can reach this port can post to chat as you and sign you out.');
+      console.log('     Put an authenticating proxy in front of it, or set HOST=127.0.0.1.');
     }
     if (!HAS_CREDS) console.log('\n  Add TWITCH_CLIENT_ID + TWITCH_CLIENT_SECRET (env or config.json) for live streams. See README.');
-    if (!useHttps && CONFIG.host === '0.0.0.0') console.log('  Note: playing real streams from a *non-localhost* address requires HTTPS (see README → "Watch on a TV").');
+    if (!useHttps && CONFIG.host !== '127.0.0.1' && CONFIG.host !== 'localhost') console.log('  Note: playing real streams from a *non-localhost* address requires HTTPS (see README → "Watch on a TV").');
     console.log('');
   });
 }
