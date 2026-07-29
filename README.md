@@ -76,10 +76,28 @@ separate TV:
 ./start-tv.sh          # generates a self-signed cert (cert/) and serves HTTPS
 ```
 
-Open `https://<your-machine>:8097` on the TV and accept the one-time certificate warning
-(Chrome: *Advanced → Proceed*; Firefox: *Advanced → Accept the Risk*). Prefer a hostname
-or a tunnel (`ngrok`/Cloudflare/Tailscale) over a bare IP. On the **same machine**,
-plain `http://localhost:8097` works with no setup.
+On the **same machine**, `https://localhost:8097` works with no further setup — accept
+the one-time certificate warning (Chrome: *Advanced → Proceed*; Firefox: *Advanced →
+Accept the Risk*).
+
+> ### ⚠ Reaching EmberTV from another device
+>
+> EmberTV binds **127.0.0.1** by default, and that default is a security boundary, not
+> a nuisance. **No route here is authenticated.** Once you have signed in, the OAuth
+> token (`chat:edit`) is stored in `.twitch-user.json` and *every* route acts as your
+> Twitch account — so anyone who can reach the port can post to chat as you, read your
+> profile and following list, or sign you out. A single `curl` is enough.
+>
+> To watch from a separate TV, put an **authenticating reverse proxy** in front of
+> EmberTV and leave the bind on loopback. Set `BASE_PATH` to the prefix you mount it
+> under (e.g. `BASE_PATH=/twitch` for `https://box:8443/twitch/`) — the client is built
+> from absolute URLs, so EmberTV strips the prefix itself and a proxy-side path strip
+> would break every asset. Pass the original `Host` through: the CSRF guard accepts a
+> POST only when the `Origin` host matches it. GameCore does exactly this; see
+> `install/Caddyfile` there for a working route.
+>
+> Setting `HOST=0.0.0.0` puts your Twitch account on the LAN. EmberTV prints a warning
+> at startup when you do.
 
 ### Run at boot (systemd autostart)
 

@@ -653,7 +653,9 @@ class Component extends DCLogic {
   saveFavs(){try{localStorage.setItem('twitchtv:favorites',JSON.stringify(this.favs));}catch(e){}}
   index(arr){if(!arr)return;for(const c of arr){if(c&&c.login){c.hue=c.hue!=null?c.hue:this.hueOf(c.login);this.byKey[c.login]=c;}}}
   findChannel(key){return this.byKey[key]||this.channels.find(c=>c.id===key);}
-  api(path,opts){opts=opts||{};return fetch(path,{method:opts.method||'GET',headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)return r.json().then(j=>{throw new Error(j&&j.message||('HTTP '+r.status));},()=>{throw new Error('HTTP '+r.status);});return r.json();});}
+  // EMBER_BASE is injected by the server when EmberTV is mounted under a prefix
+  // (GameCore serves it at /twitch/); empty when it is served from the root.
+  api(path,opts){opts=opts||{};return fetch((window.EMBER_BASE||'')+path,{method:opts.method||'GET',headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)return r.json().then(j=>{throw new Error(j&&j.message||('HTTP '+r.status));},()=>{throw new Error('HTTP '+r.status);});return r.json();});}
   banner(msg){const el=document.getElementById('ember-banner');if(!el)return;if(msg){el.textContent=msg;el.style.display='block';}else{el.style.display='none';}}
 
   // ---------------- live data ----------------
