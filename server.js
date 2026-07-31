@@ -455,8 +455,25 @@ const MIME = {
 // fetch('/api/…'). Under a mount prefix each of those has to be rewritten on the way
 // out. A <base> tag would not do it: it is ignored by root-relative URLs and by fetch.
 // window.EMBER_BASE covers the ones built in JS (see api() in public/index.html).
+//
+// Only text is rewritten, and the guard below is the whole point of this
+// function's contract. It used to run for *every* static response, and on a
+// binary one the round trip through a string is lossy: `buf.toString('utf8')`
+// turns any byte sequence that is not valid UTF-8 into U+FFFD, and
+// `Buffer.from(s, 'utf8')` writes those replacement characters back out as
+// three bytes each. Nothing in the middle even looked at the bytes — the .html
+// and .css branches simply did not match — so the file was destroyed for
+// nothing.
+//
+// Measured on the icon font, with BASE_PATH=/twitch set: 319 428 bytes in,
+// 578 809 bytes out, diverging from byte 10. Chromium rejected the font, and
+// every Material Symbols ligature was painted as its own name — the sidebar
+// read "search", "home", "settings" over the labels instead of showing icons.
+// Every PNG, JPG and .ico served by this process had the same fate.
+const REWRITABLE = new Set(['.html', '.css']);
+
 function withBase(buf, ext) {
-  if (!BASE) return buf;
+  if (!BASE || !REWRITABLE.has(ext)) return buf;
   let s = buf.toString('utf8');
   if (ext === '.html') {
     s = s.replace('<head>', '<head>\n<script>window.EMBER_BASE=' + JSON.stringify(BASE) + ';</script>')
